@@ -5,22 +5,32 @@ from __future__ import annotations
 import requests
 import streamlit as st
 
-# ---- Per-app config (change these two blocks only) ----
 APP_NAME = "Data Cleaning Tool"
-BUY_URL = "https://app.gumroad.com/products/PASTE_SINGLE_PRODUCT_ID"
-
-# This app accepts a key from EITHER its own single product ($19)
-# OR the "Complete Toolkit" bundle ($29) that unlocks both tools.
-ALLOWED_PRODUCT_IDS = [
-    "PASTE_SINGLE_PRODUCT_ID",  # this app's own $19 product
-    "PASTE_BUNDLE_PRODUCT_ID",  # the $29 "Complete Toolkit" bundle
-]
-# --------------------------------------------------------------
 
 
-def verify_license(key: str) -> dict:
+def _secret(name: str) -> str:
+    """Read one setting from Streamlit secrets; empty when unset or no secrets file."""
+    try:
+        return str(st.secrets.get(name, "")).strip()
+    except Exception:  # no secrets.toml at all
+        return ""
+
+
+def _settings() -> tuple[str, list[str]]:
+    """Buy link and the Gumroad product ids that unlock this app.
+
+    Set in .streamlit/secrets.toml (or the Streamlit Cloud secrets box):
+      GUMROAD_BUY_URL     public sales page, e.g. https://you.gumroad.com/l/data-cleaner
+      GUMROAD_PRODUCT_ID  this app's own product ($19)
+      GUMROAD_BUNDLE_ID   optional "Complete Toolkit" bundle ($29) that unlocks both tools
+    """
+    ids = [i for i in (_secret("GUMROAD_PRODUCT_ID"), _secret("GUMROAD_BUNDLE_ID")) if i]
+    return _secret("GUMROAD_BUY_URL"), ids
+
+
+def verify_license(key: str, product_ids: list[str]) -> dict:
     """Try the key against every allowed product id. Return the first success."""
-    for pid in ALLOWED_PRODUCT_IDS:
+    for pid in product_ids:
         try:
             resp = requests.post(
                 "https://api.gumroad.com/v2/licenses/verify",
@@ -43,9 +53,15 @@ def license_gate() -> bool:
     if st.session_state.get("licensed"):
         return True
 
+    buy_url, product_ids = _settings()
     st.title(f"🔑 Unlock {APP_NAME}")
+    if not product_ids:
+        st.info(f"{APP_NAME} is not on sale yet. Check back soon.")
+        return False
+
     st.write(f"{APP_NAME} — $19 · Complete Toolkit (both tools) — $29")
-    st.link_button("Buy a license →", BUY_URL)
+    if buy_url:
+        st.link_button("Buy a license →", buy_url)
 
     key = st.text_input("License key", placeholder="XXXX-XXXX-XXXX-XXXX")
 
@@ -53,7 +69,7 @@ def license_gate() -> bool:
         if not key.strip():
             st.warning("Please paste your license key.")
             return False
-        data = verify_license(key)
+        data = verify_license(key, product_ids)
         if data.get("success"):
             purchase = data.get("purchase", {})
             if purchase.get("refunded") or purchase.get("chargebacked"):

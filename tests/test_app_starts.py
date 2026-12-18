@@ -12,3 +12,10 @@ def test_app_renders_upload_screen():
     at.session_state["licensed"] = True
     at.run()
     assert not at.exception, [e.value for e in at.exception]
+
+
+def test_unconfigured_license_shows_not_on_sale():
+    at = AppTest.from_file(str(APP), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("not on sale yet" in i.value for i in at.info)
