@@ -64,3 +64,29 @@ Open the URL Streamlit prints (usually http://localhost:8501).
 ## Not in this branch
 
 Column contracts (fail the score if a field breaks a rule), a messy sample in the empty state, and a hard “preview before any row drop” gate on Apply this plan are not shipped yet.
+
+## Deploy (Streamlit Community Cloud + Gumroad)
+
+The app opens behind a Gumroad license gate. Until a product id is set
+in secrets, it shows "not on sale yet" and never calls Gumroad.
+
+**Gumroad (once for both tools)**
+
+1. Create a product for this app ($19) and turn on **Generate a unique license key per sale**.
+2. Optional: create the "Complete Toolkit" bundle ($29) with license keys on. One key then unlocks both tools.
+3. Copy each product's **Product ID** (product → Edit, under the license key option) and its public link (`https://YOUR-NAME.gumroad.com/l/data-cleaner`).
+
+**Streamlit Community Cloud**
+
+1. New app → this repository, branch `main`, main file `app.py`.
+2. Advanced settings → Python **3.12** or **3.13** (the pinned versions were tested on 3.13).
+3. Secrets → paste the keys from `.streamlit/secrets.toml.example` with your real values.
+4. Deploy, then buy your own product with a 100% discount code and check that the key unlocks the app.
+5. After the Automator is live, add `EXCEL_REPORT_AUTOMATOR_URL` to the secrets so the sidebar button opens it.
+
+**Tests**
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
