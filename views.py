@@ -17,7 +17,7 @@ from profiles import CleaningProfile, PROFILES, get_profile
 from quality import QualityReport, build_quality_report
 from recipe import recipe_line
 from ui import (
-    EXCEL_REPORT_AUTOMATOR_URL,
+    companion_url,
     bento_tiles,
     finding_cards,
     handoff_card,
@@ -608,7 +608,7 @@ def render_export(
         mime="text/csv",
         use_container_width=True,
     )
-    handoff_card(EXCEL_REPORT_AUTOMATOR_URL)
+    handoff_card(companion_url())
     st.download_button(
         "Briefing pack  ↗",
         data=pack,

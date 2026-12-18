@@ -4,7 +4,16 @@ from html import escape
 
 import streamlit as st
 
-EXCEL_REPORT_AUTOMATOR_URL = "https://github.com/Samuellekpor/excel-report-automator"
+_DEFAULT_AUTOMATOR_URL = "https://github.com/Samuellekpor/excel-report-automator"
+
+
+def companion_url() -> str:
+    """Live Excel Report Automator link from secrets, else the repository."""
+    try:
+        url = str(st.secrets.get("EXCEL_REPORT_AUTOMATOR_URL", "")).strip()
+    except Exception:  # no secrets.toml at all
+        url = ""
+    return url if url.startswith("https://") else _DEFAULT_AUTOMATOR_URL
 
 _SEV_TOKENS = frozenset({"high", "medium", "low"})
 _PILLAR_TOKENS = frozenset({"completeness", "uniqueness", "consistency"})
@@ -601,7 +610,7 @@ def sidebar_chrome() -> None:
           <li><b>04</b><span>Apply, then download the clean file and the certificate.</span></li>
         </ol>
         <p class="era-note">Need a written briefing from the clean table?</p>
-        <a class="era-cta" href="{EXCEL_REPORT_AUTOMATOR_URL}">
+        <a class="era-cta" href="{escape(companion_url(), quote=True)}" target="_blank" rel="noopener">
           Excel Report Automator
           <span class="era-cta-icon">↗</span>
         </a>
