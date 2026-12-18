@@ -29,6 +29,9 @@ def unique_upload_name(name: str, taken: set[str]) -> str:
         if candidate not in taken:
             return candidate
         i += 1
+
+
+def fingerprint_bytes(data: bytes) -> str:
     """Short content hash so a same-shaped replacement file still resets session."""
     return hashlib.sha256(data).hexdigest()[:16]
 
