@@ -242,9 +242,23 @@ def apply_cleaning(
             role = infer_role(col, out[col])
             if not formats and role != "date" and "date" not in str(col).lower():
                 continue
-            parsed = pd.to_datetime(out[col], errors="coerce", dayfirst=options.dayfirst)
+            # format="mixed" parses each cell on its own; without it pandas guesses one
+            # format from the first value and turns every other format into NaT.
+            parsed = pd.to_datetime(
+                out[col], errors="coerce", dayfirst=options.dayfirst, format="mixed"
+            )
             if parsed.notna().sum() >= max(1, int(0.5 * out[col].notna().sum())):
-                out[col] = parsed
+                filled = out[col].notna() & (out[col].astype(str).str.strip() != "")
+                unreadable = filled & parsed.isna()
+                if unreadable.any():
+                    # Never blank a value we could not read: keep it, ISO-format the rest.
+                    out[col] = parsed.dt.strftime("%Y-%m-%d").where(~unreadable, out[col])
+                    log.steps.append(
+                        f"{int(unreadable.sum())} value(s) in \u201c{col}\u201d could not be read "
+                        "as dates and were left as they were."
+                    )
+                else:
+                    out[col] = parsed
                 log.dates_parsed.append(str(col))
         if log.dates_parsed:
             log.steps.append(
