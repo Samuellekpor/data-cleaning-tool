@@ -31,10 +31,11 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
+# Theme first, so the license screen already looks like the product.
+inject_theme()
+
 if not license_gate():
     st.stop()
-
-inject_theme()
 
 with st.sidebar:
     sidebar_chrome()

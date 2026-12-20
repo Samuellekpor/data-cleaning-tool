@@ -5,6 +5,8 @@ from __future__ import annotations
 import requests
 import streamlit as st
 
+from ui import unlock_panel
+
 APP_NAME = "Data Cleaning Tool"
 
 
@@ -54,15 +56,11 @@ def license_gate() -> bool:
         return True
 
     buy_url, product_ids = _settings()
-    st.title(f"🔑 Unlock {APP_NAME}")
     if not product_ids:
-        st.info(f"{APP_NAME} is not on sale yet. Check back soon.")
+        unlock_panel(APP_NAME, on_sale=False, buy_url="")
         return False
 
-    st.write(f"{APP_NAME} — $19 · Complete Toolkit (both tools) — $29")
-    if buy_url:
-        st.link_button("Buy a license →", buy_url)
-
+    unlock_panel(APP_NAME, on_sale=True, buy_url=buy_url)
     key = st.text_input("License key", placeholder="XXXX-XXXX-XXXX-XXXX")
 
     if st.button("Verify", type="primary"):
