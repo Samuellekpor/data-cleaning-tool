@@ -26,3 +26,23 @@ def test_unreadable_dates_are_kept_not_blanked():
     assert col.iloc[3] == "sometime soon"
     assert col.iloc[0] == "2024-01-05"
     assert any("could not be read" in s for s in log.steps)
+
+
+def test_day_first_column_is_read_one_way_even_when_option_is_off():
+    # 13/01 can only be day-first, so 05/01 must be 5 January too, not 1 May.
+    col, log = _clean(["05/01/2024", "13/01/2024", "20/01/2024", "02/02/2024"], dayfirst=False)
+    assert [pd.Timestamp(v).date().isoformat() for v in col] == [
+        "2024-01-05", "2024-01-13", "2024-01-20", "2024-02-02",
+    ]
+    assert any("read day-first" in s for s in log.steps)
+
+
+def test_month_first_column_is_read_one_way_even_when_option_is_on():
+    col, _ = _clean(["01/05/2024", "01/13/2024"], dayfirst=True)
+    assert [pd.Timestamp(v).date().isoformat() for v in col] == ["2024-01-05", "2024-01-13"]
+
+
+def test_conflicting_orders_are_flagged():
+    _, log = _clean(["13/01/2024", "01/13/2024"], dayfirst=True)
+    assert any("mixes day-first and month-first" in s for s in log.steps)
+
