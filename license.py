@@ -30,7 +30,20 @@ def _settings() -> tuple[str, list[str]]:
     return _secret("GUMROAD_BUY_URL"), ids
 
 
-def verify_license(key: str, product_ids: list[str]) -> dict:
+def _max_uses() -> int:
+    """Optional cap on unlocks per key (GUMROAD_MAX_USES). 0 means no limit.
+
+    Gumroad counts one use each time the key unlocks a new browser session, so
+    a cap also limits a real buyer who opens the tool often. Off by default to
+    never lock out a paying customer; set it (e.g. 50) to stop wide sharing.
+    """
+    try:
+        return max(0, int(_secret("GUMROAD_MAX_USES") or 0))
+    except ValueError:
+        return 0
+
+
+def verify_license(key: str, product_ids: list[str], count_use: bool = False) -> dict:
     """Try the key against every allowed product id. Return the first success.
 
     When Gumroad never gives a readable answer (network down, timeout, server
@@ -47,7 +60,7 @@ def verify_license(key: str, product_ids: list[str]) -> dict:
                 data={
                     "product_id": pid,
                     "license_key": key.strip(),
-                    "increment_uses_count": "false",
+                    "increment_uses_count": "true" if count_use else "false",
                 },
                 timeout=10,
             )
@@ -80,11 +93,18 @@ def license_gate() -> bool:
         if not key.strip():
             st.warning("Please paste your license key.")
             return False
-        data = verify_license(key, product_ids)
+        max_uses = _max_uses()
+        data = verify_license(key, product_ids, count_use=max_uses > 0)
         if data.get("success"):
             purchase = data.get("purchase", {})
             if purchase.get("refunded") or purchase.get("chargebacked"):
                 st.error("This license has been refunded or chargebacked.")
+                return False
+            if max_uses and int(data.get("uses") or 0) > max_uses:
+                st.error(
+                    "This license key has reached its activation limit. "
+                    "Reply to your Gumroad receipt and we'll sort it out."
+                )
                 return False
             st.session_state["licensed"] = True
             st.session_state["license_key"] = key.strip()

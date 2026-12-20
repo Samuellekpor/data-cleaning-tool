@@ -83,6 +83,7 @@ in secrets, it shows "not on sale yet" and never calls Gumroad.
 3. Secrets → paste the keys from `.streamlit/secrets.toml.example` with your real values.
 4. Deploy, then buy your own product with a 100% discount code and check that the key unlocks the app.
 5. After the Automator is live, add `EXCEL_REPORT_AUTOMATOR_URL` to the secrets so the sidebar button opens it.
+6. Optional: `GUMROAD_MAX_USES` caps how many times one key can unlock the app. Each new browser session counts as one unlock, so pick a generous number (for example 50). Leave it at 0 for no limit.
 
 **Tests**
 
