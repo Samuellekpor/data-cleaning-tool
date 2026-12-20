@@ -27,3 +27,29 @@ def test_no_product_ids_never_calls_gumroad(monkeypatch):
 
     monkeypatch.setattr(license.requests, "post", boom)
     assert license.verify_license("KEY", []) == {"success": False}
+
+
+class _StatusResp(_Resp):
+    def __init__(self, payload, status_code=200):
+        super().__init__(payload)
+        self.status_code = status_code
+
+
+def test_network_failure_is_reported_as_unreachable_not_invalid(monkeypatch):
+    def down(url, data, timeout):
+        raise license.requests.ConnectionError("offline")
+
+    monkeypatch.setattr(license.requests, "post", down)
+    assert license.verify_license("KEY", ["single"]) == {
+        "success": False,
+        "error": "unreachable",
+    }
+
+
+def test_rejected_key_is_plain_invalid(monkeypatch):
+    monkeypatch.setattr(
+        license.requests,
+        "post",
+        lambda url, data, timeout: _StatusResp({"success": False}, 404),
+    )
+    assert license.verify_license("KEY", ["single"]) == {"success": False}

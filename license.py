@@ -31,7 +31,15 @@ def _settings() -> tuple[str, list[str]]:
 
 
 def verify_license(key: str, product_ids: list[str]) -> dict:
-    """Try the key against every allowed product id. Return the first success."""
+    """Try the key against every allowed product id. Return the first success.
+
+    When Gumroad never gives a readable answer (network down, timeout, server
+    error), the result carries error="unreachable" so the buyer is told to try
+    again instead of being told their paid key is invalid.
+    """
+    if not product_ids:
+        return {"success": False}
+    reached = False
     for pid in product_ids:
         try:
             resp = requests.post(
@@ -44,11 +52,16 @@ def verify_license(key: str, product_ids: list[str]) -> dict:
                 timeout=10,
             )
             data = resp.json()
-            if data.get("success"):
-                return data
         except (requests.RequestException, ValueError):
             continue
-    return {"success": False}
+        if getattr(resp, "status_code", 200) >= 500:
+            continue
+        reached = True
+        if data.get("success"):
+            return data
+    if reached:
+        return {"success": False}
+    return {"success": False, "error": "unreachable"}
 
 
 def license_gate() -> bool:
@@ -76,6 +89,10 @@ def license_gate() -> bool:
             st.session_state["licensed"] = True
             st.session_state["license_key"] = key.strip()
             st.rerun()
+        elif data.get("error") == "unreachable":
+            st.error(
+                "We couldn't reach Gumroad to check your key. Please try again in a minute."
+            )
         else:
             st.error("Invalid license key. Check your Gumroad receipt.")
     return False
