@@ -46,3 +46,8 @@ def test_conflicting_orders_are_flagged():
     _, log = _clean(["13/01/2024", "01/13/2024"], dayfirst=True)
     assert any("mixes day-first and month-first" in s for s in log.steps)
 
+
+def test_times_survive_when_an_unreadable_value_stays():
+    col, _ = _clean(["2024-01-05 14:30", "2024-01-06 09:15", "2024-01-07 08:00", "soon"])
+    assert col.iloc[0] == "2024-01-05 14:30"
+    assert col.iloc[3] == "soon"

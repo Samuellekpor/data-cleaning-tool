@@ -39,6 +39,13 @@ def infer_dayfirst(series: pd.Series, default: bool) -> tuple[bool, str | None]:
     if second_over_12:
         return False, "month-first"
     return default, None
+
+
+def _iso_format(parsed: pd.Series) -> str:
+    """Date-only ISO format, keeping the time when the column has one."""
+    times = parsed.dropna()
+    if times.empty:
+        return "%Y-%m-%d"
     if (times.dt.second != 0).any():
         return "%Y-%m-%d %H:%M:%S"
     if ((times.dt.hour != 0) | (times.dt.minute != 0)).any():
@@ -286,7 +293,9 @@ def apply_cleaning(
                 unreadable = filled & parsed.isna()
                 if unreadable.any():
                     # Never blank a value we could not read: keep it, ISO-format the rest.
-                    out[col] = parsed.dt.strftime("%Y-%m-%d").where(~unreadable, out[col])
+                    out[col] = parsed.dt.strftime(_iso_format(parsed)).where(
+                        ~unreadable, out[col]
+                    )
                     log.steps.append(
                         f"{int(unreadable.sum())} value(s) in \u201c{col}\u201d could not be read "
                         "as dates and were left as they were."
