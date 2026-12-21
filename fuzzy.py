@@ -46,6 +46,12 @@ def _is_text_column(series: pd.Series) -> bool:
     numericish = pd.to_numeric(as_str.str.replace(r"[,\s]", "", regex=True), errors="coerce")
     if numericish.notna().mean() > 0.8:
         return False
+    # Emails and dates are identifiers, not spellings: ann@ and anne@ are two people,
+    # 2024-01-01 and 2024-02-01 are two days. Merging them would destroy data.
+    if as_str.str.contains("@", regex=False).mean() > 0.5:
+        return False
+    if pd.to_datetime(as_str, errors="coerce", format="mixed").notna().mean() > 0.8:
+        return False
     return True
 
 

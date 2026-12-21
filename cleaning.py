@@ -12,6 +12,45 @@ from fuzzy import FuzzyGroup, scan_fuzzy_duplicates
 from quality import detect_date_formats, infer_role
 
 CURRENCY_RE = re.compile(r"[\$€£¥₹,\s]")
+# 05/01/2024, 13.01.24, 1-2-2024 (with an optional time after it).
+NUMERIC_DATE_RE = re.compile(r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})(?:\D.*)?$")
+
+
+def infer_dayfirst(series: pd.Series, default: bool) -> tuple[bool, str | None]:
+    """Pick one day/month order for a whole column of numeric dates.
+
+    Parsing cell by cell would read 05/01/2024 as 1 May but 13/01/2024 as
+    13 January in the same column. A value above 12 settles the order:
+    13/01/2024 can only be day-first, 01/13/2024 only month-first.
+    Returns the order to use and "day-first", "month-first", "conflict" or None.
+    """
+    first_over_12 = second_over_12 = False
+    for value in series.dropna().astype(str):
+        match = NUMERIC_DATE_RE.match(value)
+        if not match:
+            continue
+        first, second = int(match.group(1)), int(match.group(2))
+        first_over_12 |= first > 12
+        second_over_12 |= second > 12
+    if first_over_12 and second_over_12:
+        return default, "conflict"
+    if first_over_12:
+        return True, "day-first"
+    if second_over_12:
+        return False, "month-first"
+    return default, None
+
+
+def _iso_format(parsed: pd.Series) -> str:
+    """Date-only ISO format, keeping the time when the column has one."""
+    times = parsed.dropna()
+    if times.empty:
+        return "%Y-%m-%d"
+    if (times.dt.second != 0).any():
+        return "%Y-%m-%d %H:%M:%S"
+    if ((times.dt.hour != 0) | (times.dt.minute != 0)).any():
+        return "%Y-%m-%d %H:%M"
+    return "%Y-%m-%d"
 
 
 @dataclass
@@ -242,9 +281,38 @@ def apply_cleaning(
             role = infer_role(col, out[col])
             if not formats and role != "date" and "date" not in str(col).lower():
                 continue
-            parsed = pd.to_datetime(out[col], errors="coerce", dayfirst=options.dayfirst)
+            dayfirst, order = infer_dayfirst(out[col], options.dayfirst)
+            # format="mixed" parses each cell on its own; without it pandas guesses one
+            # format from the first value and turns every other format into NaT.
+            # The day/month order is fixed once for the column (see infer_dayfirst).
+            parsed = pd.to_datetime(
+                out[col], errors="coerce", dayfirst=dayfirst, format="mixed"
+            )
             if parsed.notna().sum() >= max(1, int(0.5 * out[col].notna().sum())):
-                out[col] = parsed
+                filled = out[col].notna() & (out[col].astype(str).str.strip() != "")
+                unreadable = filled & parsed.isna()
+                if unreadable.any():
+                    # Never blank a value we could not read: keep it, ISO-format the rest.
+                    out[col] = parsed.dt.strftime(_iso_format(parsed)).where(
+                        ~unreadable, out[col]
+                    )
+                    log.steps.append(
+                        f"{int(unreadable.sum())} value(s) in \u201c{col}\u201d could not be read "
+                        "as dates and were left as they were."
+                    )
+                else:
+                    out[col] = parsed
+                if order == "conflict":
+                    log.steps.append(
+                        f"\u201c{col}\u201d mixes day-first and month-first dates; it was read "
+                        + ("day-first" if dayfirst else "month-first")
+                        + ". Check those dates."
+                    )
+                elif order is not None and dayfirst != options.dayfirst:
+                    log.steps.append(
+                        f"\u201c{col}\u201d was read {order}: some of its dates only "
+                        "make sense that way."
+                    )
                 log.dates_parsed.append(str(col))
         if log.dates_parsed:
             log.steps.append(

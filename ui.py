@@ -4,7 +4,16 @@ from html import escape
 
 import streamlit as st
 
-EXCEL_REPORT_AUTOMATOR_URL = "https://github.com/Samuellekpor/excel-report-automator"
+_DEFAULT_AUTOMATOR_URL = "https://github.com/Samuellekpor/excel-report-automator"
+
+
+def companion_url() -> str:
+    """Live Excel Report Automator link from secrets, else the repository."""
+    try:
+        url = str(st.secrets.get("EXCEL_REPORT_AUTOMATOR_URL", "")).strip()
+    except Exception:  # no secrets.toml at all
+        url = ""
+    return url if url.startswith("https://") else _DEFAULT_AUTOMATOR_URL
 
 _SEV_TOKENS = frozenset({"high", "medium", "low"})
 _PILLAR_TOKENS = frozenset({"completeness", "uniqueness", "consistency"})
@@ -327,6 +336,21 @@ CSS = r"""
 
   .era-hero-aside strong { color: var(--era-ink); font-weight: 600; }
 
+  .era-unlock-price {
+    margin: 0.55rem 0 0;
+    color: var(--era-muted);
+    font-size: 0.95rem;
+  }
+
+  .era-unlock-price strong {
+    color: var(--era-ink);
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin-right: 0.45rem;
+  }
+
+  .era-core .era-cta { margin-top: 1.2rem; }
+
   .era-section {
     margin: 3.2rem 0 1.4rem;
     animation: era-enter 900ms var(--era-ease) both;
@@ -551,6 +575,52 @@ def inject_theme() -> None:
     st.markdown(FONTS + CSS, unsafe_allow_html=True)
 
 
+def unlock_panel(app_name: str, on_sale: bool, buy_url: str) -> None:
+    """License screen in the app's own look: the first thing a buyer sees."""
+    if on_sale:
+        lede = (
+            "Paste the license key from your Gumroad receipt to open the tool. "
+            "One purchase, no subscription."
+        )
+        buy = (
+            f'<a class="era-cta" href="{escape(buy_url, quote=True)}" target="_blank" '
+            'rel="noopener">Buy a license<span class="era-cta-icon">↗</span></a>'
+            if buy_url.startswith("https://")
+            else ""
+        )
+        offer = f"""
+          <div class="era-shell">
+            <div class="era-core">
+              <div class="era-eyebrow">License</div>
+              <p class="era-unlock-price"><strong>$19</strong> {escape(app_name)}</p>
+              <p class="era-unlock-price"><strong>$29</strong> Complete Toolkit · both tools</p>
+              {buy}
+            </div>
+          </div>
+        """
+    else:
+        lede = "We are putting the finishing touches on it. Check back soon."
+        offer = """
+          <div class="era-hero-aside">
+            <strong>Not on sale yet.</strong><br>
+            Licenses open as soon as the store page is live.
+          </div>
+        """
+    st.markdown(
+        f"""
+        <div class="era-hero">
+          <div>
+            <div class="era-eyebrow">Unlock</div>
+            <h1>{escape(app_name)}</h1>
+            <p class="era-lede">{escape(lede)}</p>
+          </div>
+          {offer}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def section_header(eyebrow: str, title: str, lede: str = "") -> None:
     lede_html = f'<p class="era-lede">{escape(lede)}</p>' if lede else ""
     st.markdown(
@@ -601,7 +671,7 @@ def sidebar_chrome() -> None:
           <li><b>04</b><span>Apply, then download the clean file and the certificate.</span></li>
         </ol>
         <p class="era-note">Need a written briefing from the clean table?</p>
-        <a class="era-cta" href="{EXCEL_REPORT_AUTOMATOR_URL}">
+        <a class="era-cta" href="{escape(companion_url(), quote=True)}" target="_blank" rel="noopener">
           Excel Report Automator
           <span class="era-cta-icon">↗</span>
         </a>
